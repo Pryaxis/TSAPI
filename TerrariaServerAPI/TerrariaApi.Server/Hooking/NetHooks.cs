@@ -1,7 +1,6 @@
 ﻿using OTAPI;
 using System;
 using Terraria;
-using Terraria.Localization;
 using Terraria.Net;
 
 namespace TerrariaApi.Server.Hooking;
@@ -9,8 +8,6 @@ namespace TerrariaApi.Server.Hooking;
 internal class NetHooks
 {
 	private static HookManager _hookManager;
-
-	public static readonly object syncRoot = new();
 
 	/// <summary>
 	/// Attaches any of the OTAPI Net hooks to the existing <see cref="HookManager"/> implementation
@@ -21,7 +18,6 @@ internal class NetHooks
 		_hookManager = hookManager;
 
 		HookEvents.Terraria.NetMessage.greetPlayer += OnGreetPlayer;
-		HookEvents.Terraria.Netplay.OnConnectionAccepted += OnConnectionAccepted;
 		HookEvents.Terraria.Chat.ChatHelper.BroadcastChatMessage += OnBroadcastChatMessage;
 		HookEvents.Terraria.Net.NetManager.SendData += OnSendNetData;
 		HookEvents.Terraria.Netplay.UpdateConnectedClients += OnUpdateConnectedClients;
@@ -179,40 +175,5 @@ internal class NetHooks
 		{
 			e.Result = HookResult.Cancel;
 		}
-	}
-
-	static void OnConnectionAccepted(object? sender, HookEvents.Terraria.Netplay.OnConnectionAcceptedEventArgs args)
-	{
-		if (!args.ContinueExecution) return;
-		args.ContinueExecution = false;
-		int slot = FindNextOpenClientSlot();
-		if (slot != -1)
-		{
-			Netplay.Clients[slot].Reset();
-			Netplay.Clients[slot].Socket = args.client;
-		}
-		else
-		{
-			lock (Netplay.fullBuffer)
-			{
-				Netplay.KickClient(args.client, NetworkText.FromKey("CLI.ServerIsFull"));
-			}
-			args.client.Close();
-		}
-	}
-
-	static int FindNextOpenClientSlot()
-	{
-		lock (syncRoot)
-		{
-			for (int i = 0; i < Main.maxNetPlayers; i++)
-			{
-				if (!Netplay.Clients[i].IsConnected() && !Netplay.Clients[i].IsActive && !Netplay.Clients[i].PendingTermination)
-				{
-					return i;
-				}
-			}
-		}
-		return -1;
 	}
 }

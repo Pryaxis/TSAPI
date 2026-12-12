@@ -125,6 +125,37 @@ namespace TerrariaApi.Server
 			AppDomain.CurrentDomain.AssemblyResolve += CurrentDomain_AssemblyResolve;
 
 			LoadPlugins();
+			EnsureGnsTransportAvailable();
+		}
+
+		/// <summary>
+		/// Terraria 1.4.6 starts the GNS (UDP crossplay) transport through the native GNS_Wrapper library.
+		/// When that library is missing or cannot be loaded, fall back to TCP only instead of crashing on startup.
+		/// </summary>
+		internal static void EnsureGnsTransportAvailable()
+		{
+			if (!Netplay.UseGNS)
+			{
+				return;
+			}
+
+			Exception loadError = null;
+			try
+			{
+				if (NativeLibrary.TryLoad("GNS_Wrapper", typeof(Netplay).Assembly, null, out _))
+				{
+					return;
+				}
+			}
+			catch (Exception ex)
+			{
+				loadError = ex;
+			}
+
+			Netplay.UseGNS = false;
+			LogWriter.ServerWriteLine(
+				"GNS_Wrapper native library could not be loaded" + (loadError == null ? "" : $" ({loadError.Message})") +
+				". UDP crossplay transport is disabled, clients can still join over TCP.", TraceLevel.Warning);
 		}
 
 		internal static void DeInitialize()

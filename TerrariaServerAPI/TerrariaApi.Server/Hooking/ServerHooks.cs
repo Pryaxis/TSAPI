@@ -19,6 +19,7 @@ internal static class ServerHooks
 
 		HookEvents.Terraria.Main.startDedInput += Main_startDedInput;
 		HookEvents.Terraria.Main.ReadLineInput += Main_ReadLineInput;
+		HookEvents.Terraria.RemoteClient.ApproveTermination += RemoteClient_ApproveTermination;
 		HookEvents.Terraria.RemoteClient.Reset += RemoteClient_Reset;
 		Hooks.Main.CommandProcess += OnProcess;
 	}
@@ -66,15 +67,21 @@ internal static class ServerHooks
 		}
 	}
 
+	// Terraria 1.4.6 clears RemoteClient.State inside ApproveTermination, so ServerLeave has to fire before it runs.
+	static void RemoteClient_ApproveTermination(RemoteClient client, HookEvents.Terraria.RemoteClient.ApproveTerminationEventArgs args)
+	{
+		if (!args.ContinueExecution) return;
+		if (!Netplay.Disconnect && client.Status == RemoteClient.ConnStatus.PendingTermination)
+		{
+			_hookManager.InvokeServerLeave(client.Id);
+		}
+	}
+
 	static void RemoteClient_Reset(RemoteClient client, HookEvents.Terraria.RemoteClient.ResetEventArgs args)
 	{
 		if (!args.ContinueExecution) return;
 		if (!Netplay.Disconnect)
 		{
-			if (client.IsActive)
-			{
-				_hookManager.InvokeServerLeave(client.Id);
-			}
 			_hookManager.InvokeServerSocketReset(client);
 		}
 	}
